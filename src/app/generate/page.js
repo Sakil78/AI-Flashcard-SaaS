@@ -1,14 +1,12 @@
 'use client';
 
 import { useUser } from "@clerk/nextjs";
-import db from "../../../firebase";
 import {
   Box, Container, Paper, TextField, Typography, Button, Dialog, DialogTitle, DialogContent, CircularProgress,
   DialogContentText, DialogActions, Grid, Card, CardActionArea, CardContent,
 } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { doc, collection, setDoc, getDoc, writeBatch } from "firebase/firestore";
 import ResponsiveAppBar from "../components/ResponsiveAppBar";// Import ResponsiveAppBar
 
 export default function Generate() {
@@ -28,10 +26,14 @@ export default function Generate() {
         method: 'POST',
         body: text,
       });
+      if (!response.ok) {
+        throw new Error(`Request failed with status ${response.status}`);
+      }
       const data = await response.json();
       setFlashcards(data);
     } catch (error) {
       console.error('Error generating flashcards:', error);
+      alert('Could not generate flashcards. Please try again.');
     } finally {
       setLoading(false);  // Set loading to false after fetching (whether it succeeded or failed)
     }
@@ -58,30 +60,23 @@ export default function Generate() {
       return;
     }
 
-    const batch = writeBatch(db);
-    const userDocRef = doc(collection(db, 'users'), user.id);
-    const docSnap = await getDoc(userDocRef);
-
-    if (docSnap.exists()) {
-      const collections = docSnap.data().flashcards || [];
-      if (collections.find((f) => f.name === name)) {
-        alert("Flashcard collection with the same name already exists.");
+    try {
+      const response = await fetch('/api/flashcards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, flashcards }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        alert(data.error || 'Could not save flashcards. Please try again.');
         return;
-      } else {
-        collections.push({ name });
-        batch.set(userDocRef, { flashcards: collections }, { merge: true });
       }
-    } else {
-      batch.set(userDocRef, { flashcards: [{ name }] });
+    } catch (error) {
+      console.error('Error saving flashcards:', error);
+      alert('Could not save flashcards. Please try again.');
+      return;
     }
 
-    const colRef = collection(userDocRef, name);
-    flashcards.forEach((flashcard) => {
-      const cardDocRef = doc(colRef);
-      batch.set(cardDocRef, flashcard);
-    });
-
-    await batch.commit();
     handleClose();
     router.push('/flashcards');
   };
