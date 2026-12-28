@@ -2,8 +2,6 @@
 
 import { useUser } from "@clerk/nextjs"
 import { useEffect, useState } from "react"
-import { collection, doc, getDoc, setDoc } from "firebase/firestore"
-import db from "../../../firebase"
 import { useRouter } from "next/navigation"
 import { Card, CardActionArea, CardContent, Container, Grid, Typography } from "@mui/material"
 import ResponsiveAppBar from "../components/ResponsiveAppBar";
@@ -16,13 +14,13 @@ export default function Flashcards() {
     useEffect(() => {
         async function getFlashcards() {
           if (!user) return
-          const docRef = doc(collection(db, 'users'), user.id)
-          const docSnap = await getDoc(docRef)
-          if (docSnap.exists()) {
-            const collections = docSnap.data().flashcards || []
-            setFlashcards(collections)
-          } else {
-            await setDoc(docRef, {flashcards: [] })
+          try {
+            const response = await fetch('/api/flashcards')
+            if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
+            setFlashcards(await response.json())
+          } catch (error) {
+            console.error('Error loading flashcards:', error)
+            alert('Could not load flashcards. Please try again.')
           }
         }
         getFlashcards()
@@ -33,7 +31,7 @@ export default function Flashcards() {
       }
 
       const handleCardClick = (id) => {
-        router.push(`/flashcard?id=${id}`)
+        router.push(`/flashcard?id=${encodeURIComponent(id)}`)
       }
 
       return (

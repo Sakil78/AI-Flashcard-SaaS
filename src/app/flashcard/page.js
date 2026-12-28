@@ -2,8 +2,6 @@
 
 import { useUser } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
-import db from "../../../firebase";
 import { useSearchParams } from "next/navigation";
 import { Box, Container, Paper, TextField, Typography, Button, Dialog, DialogTitle, DialogContent,
     DialogContentText, DialogActions, Grid, Card, CardActionArea, CardContent } from "@mui/material"
@@ -22,14 +20,14 @@ export default function Flashcard() {
         async function getFlashcard() {
           if (!search || !user) return
 
-          const colRef = collection(doc(collection(db, 'users'), user.id), search)
-          const docs = await getDocs(colRef)
-          const flashcards = []
-          
-          docs.forEach((doc) => {
-            flashcards.push({ id: doc.id, ...doc.data() })
-          })
-          setFlashcards(flashcards)
+          try {
+            const response = await fetch(`/api/flashcards?name=${encodeURIComponent(search)}`)
+            if (!response.ok) throw new Error(`Request failed with status ${response.status}`)
+            setFlashcards(await response.json())
+          } catch (error) {
+            console.error('Error loading flashcards:', error)
+            alert('Could not load flashcards. Please try again.')
+          }
         }
         getFlashcard()
       }, [search, user])

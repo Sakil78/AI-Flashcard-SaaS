@@ -38,21 +38,33 @@ You should return the response in the following JSON format:
 export async function POST(req) {
   const data = await req.text();
 
-  // Make the API call to Groq
-  const completion = await groq.chat.completions.create({
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: data },
-    ],
-    model: "llama-3.1-8b-instant", // Adjust this model based on availability
-    response_format: { type: "json_object" },
-  });
+  try {
+    // Make the API call to Groq
+    const completion = await groq.chat.completions.create({
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: data },
+      ],
+      // Groq retires models periodically: https://console.groq.com/docs/deprecations
+      model: "openai/gpt-oss-20b",
+      response_format: { type: "json_object" },
+    });
 
-  // Parse the JSON response from the OpenAI API
-  const flashcards = JSON.parse(
-    completion.choices[0]?.message?.content || "{}",
-  );
+    // Parse the JSON response from the Groq API
+    const { flashcards } = JSON.parse(
+      completion.choices[0]?.message?.content || "{}",
+    );
+    if (!Array.isArray(flashcards)) {
+      throw new Error("Model response did not contain a flashcards array");
+    }
 
-  // Return the flashcards as a JSON response
-  return NextResponse.json(flashcards.flashcards);
+    // Return the flashcards as a JSON response
+    return NextResponse.json(flashcards);
+  } catch (error) {
+    console.error("Flashcard generation failed:", error);
+    return NextResponse.json(
+      { error: "Failed to generate flashcards" },
+      { status: 500 },
+    );
+  }
 }

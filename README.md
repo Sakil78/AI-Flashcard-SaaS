@@ -1,73 +1,96 @@
----
+# FlashPrepAI: AI flashcard generator
 
-# AI-Flashcard-SaaS
+**Making flashcards by hand takes time you could spend studying.** FlashPrepAI does that part for you: paste in your notes and get 10 question-and-answer cards, ready to review or save for later.
 
+**[Live demo](https://ai-flashcard-saa-s-25jf.vercel.app)** · Built with Next.js, Groq, Clerk and Firestore
 
-FlashPrepAI is an AI-powered flashcard generation web application that allows users to create, store, and review flashcards. The app offers features such as secure authentication, topic-based flashcard generation, and a user-friendly interface for organizing and viewing collections. It also includes a demonstration of payment integration using Stripe.
+![Ten flashcards generated from a paragraph about photosynthesis, with the second card flipped to show its answer](docs/generate.png)
 
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+## Why I built it
 
-## Getting Started
+Flashcards are useful for active recall, but writing them is slow: you have to read the material, pick out the key ideas and turn each one into a clear question. I wanted to go from a page of notes to a usable set of cards in one step.
 
-First, run the development server:
+## How it works
+
+1. **Paste your text** on the Generate page. You don't need an account for this.
+2. **AI writes the cards.** The server sends your text to a language model on Groq, which returns 10 cards as JSON.
+3. **Flip through them** to check yourself.
+4. **Sign in and save** the set under a name, then open it any time from your dashboard.
+
+```mermaid
+flowchart LR
+    U[Browser] -->|notes| G["/api/generate"]
+    G --> Q[Groq model]
+    Q -->|10 cards as JSON| G
+    G -->|cards| U
+    U -->|save or open a set| F["/api/flashcards"]
+    F -->|checks login| C[Clerk]
+    F -->|reads and writes| D[(Firestore)]
+```
+
+The browser never talks to the database directly. The server checks who is signed in and only touches that user's sets.
+
+There is also a demo Stripe checkout for a "Pro" plan. It shows the subscription flow but doesn't unlock any features.
+
+## A challenge I ran into
+
+**Problem:** card generation suddenly stopped working. The browser only showed `Unexpected end of JSON input`, which pointed at the wrong place.
+
+**Cause:** Groq had retired the AI model the app was using. The API route didn't handle that error, so it crashed and sent back an empty response, and the page failed trying to read it as JSON.
+
+**Solution:**
+- Switched to a supported model, `openai/gpt-oss-20b`.
+- Made the API route catch errors, log the real cause and check that the model returned a list of cards.
+- Made the page check the response and show a clear message if something fails.
+
+**What I learned:** an outside AI model can disappear at any time, so the app needs to fail in a way that tells you why.
+
+## Run it yourself
+
+You need Node.js 18.17 or newer, and free accounts with [Groq](https://console.groq.com), [Clerk](https://clerk.com), [Firebase](https://console.firebase.google.com) and [Stripe](https://stripe.com) (test mode).
+
+**1. Install**
+
+```bash
+git clone https://github.com/Sakil78/AI-Flashcard-SaaS.git
+cd AI-Flashcard-SaaS
+npm install
+```
+
+**2. Add your keys** in a new file named `.env.local`. Never commit this file.
+
+```env
+GROQ_API_KEY=
+
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=
+CLERK_SECRET_KEY=
+
+# Firebase: Project settings > Service accounts > Generate new private key
+NEXT_PUBLIC_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+
+NEXT_PUBLIC_STRIPE_PUBLIC_KEY=
+STRIPE_SECRET_KEY=
+```
+
+**3. Set up Firestore.** Create a Firestore database in your Firebase project and choose **production mode**, which blocks direct access from browsers. The app connects from the server, so it still works.
+
+**4. Start the app**
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**What to expect:** open [http://localhost:3000/generate](http://localhost:3000/generate), paste a paragraph and click **Submit**. Ten cards should appear within a few seconds. Sign in to save them.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## Tech stack
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
-
-
-## Features
-
-- **User Authentication**: Secure sign-up and sign-in using Clerk.
-- **AI Flashcard Generator**: Generate flashcards based on a provided topic and save them to a Firebase database.
-- **Collections Management**: View and manage flashcard collections, organized by unique names.
-- **Flashcard Viewing**: Browse individual flashcards within selected collections.
-- **Payment Integration**: Demonstration of payment processing using Stripe (for educational purposes).
-- **Responsive Design**: A mobile-friendly user interface built with Material UI and Tailwind CSS.
-- **Google Analytics Integration**: Track user interactions and usage metrics.
-
-## Installation
-
-1. **Clone the repository**:
-
-   ```bash
-   git clone https://github.com/Sakil78/AI-Flashcard-SaaS.git
-   cd AI-Flashcard-SaaS
-   ```
-
-2. **Install dependencies**:
-
-   ```bash
-   npm install
-   ```
-   
-## Usage
-
-1. **Sign up or Sign in**: Create a new account or log in using your existing credentials.
-2. **Generate Flashcards**: Navigate to the `/generate` page to create flashcards based on a topic.
-3. **View Collections**: Access the `/flashcards` page to see your saved flashcard collections.
-4. **View Flashcards**: Click on a collection to view the individual flashcards within it.
-5. **Demonstrate Payment Integration**: Optionally explore the Stripe payment integration on the `/order-details` page.
-
-## Technologies Used
-
-- **Next.js**: A React framework for server-rendered applications.
-- **Firebase**: Backend services for authentication and database management.
-- **Clerk**: Authentication management for sign-up and sign-in flows.
-- **Stripe**: Payment processing (demonstration purposes).
-- **Material UI**: React components for faster and easier web development.
-- **Tailwind CSS**: A utility-first CSS framework.
-- **Google Analytics**: Track and report website traffic.
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-
----
+| Tool | Used for |
+|---|---|
+| Next.js 14 and React | Pages and API routes |
+| Material UI | Interface |
+| Groq | Running the AI model |
+| Clerk | Sign-up and sign-in |
+| Firestore | Storing saved sets |
+| Stripe | Demo checkout |
